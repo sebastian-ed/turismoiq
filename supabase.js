@@ -3,8 +3,8 @@
 //  Reemplazá SUPABASE_URL y SUPABASE_ANON_KEY con tus valores
 // ============================================================
 
-const SUPABASE_URL  = 'https://hggcbsjlodzapubtvwix.supabase.co';
-const SUPABASE_ANON = 'sb_publishable_MU66OWWhysN1RMWNLkAV-g_Hrd4yH-s';
+const SUPABASE_URL  = 'https://qkuvlnziufqbjneiseif.supabase.co';
+const SUPABASE_ANON = 'sb_publishable_-1RM9q17OMBBc5LLUiZqtg_CHQCB64R';
 
 const { createClient } = supabase;
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON);

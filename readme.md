@@ -40,13 +40,10 @@ turismoiq/
 3. Pegalo y ejecutalo con **Run**
 4. Verificá que las tablas se crearon en **Table Editor**
 
-### 3. Crear tu primer municipio
+### 3. Municipios
 
-En el SQL Editor ejecutá:
-```sql
-INSERT INTO municipios (nombre, provincia, poblacion)
-VALUES ('Tu Municipio', 'Tu Provincia', 50000);
-```
+Ya no necesitás precargar municipios manualmente para registrar usuarios.
+Cada usuario puede escribir su municipio y provincia al crear la cuenta, y el sistema lo crea automáticamente si no existe.
 
 ### 4. Configurar credenciales
 
@@ -80,9 +77,10 @@ Luego en GitHub → **Settings** → **Pages** → Source: `main` → `/root`
 
 1. Abrí `index.html` en tu navegador
 2. Hacé clic en **Crear cuenta**
-3. Completá los datos y seleccioná tu municipio
-4. Confirmá el email (revisá la bandeja de entrada)
-5. Iniciá sesión
+3. Completá los datos, escribí municipio y provincia
+4. Si ese municipio no existe, el sistema lo crea automáticamente
+5. Confirmá el email (revisá la bandeja de entrada)
+6. Iniciá sesión
 
 > **Para asignar rol admin**, ejecutá en Supabase SQL Editor:
 > ```sql

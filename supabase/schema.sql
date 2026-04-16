@@ -29,12 +29,67 @@ create table perfiles (
   created_at    timestamptz default now()
 );
 
+-- Helper: normalizar texto para evitar duplicados por mayúsculas/espacios
+create or replace function normalize_text(v text)
+returns text as $$
+  select lower(trim(regexp_replace(coalesce(v, ''), '\s+', ' ', 'g')));
+$$ language sql immutable;
+
+create unique index if not exists municipios_nombre_provincia_unique_idx
+  on municipios (normalize_text(nombre), normalize_text(provincia));
+
+-- Helper: buscar o crear municipio durante el registro
+create or replace function get_or_create_municipio(m_nombre text, m_provincia text)
+returns uuid as $$
+declare
+  found_id uuid;
+  clean_nombre text := trim(coalesce(m_nombre, ''));
+  clean_provincia text := trim(coalesce(m_provincia, ''));
+begin
+  if clean_nombre = '' then
+    return null;
+  end if;
+
+  if clean_provincia = '' then
+    clean_provincia := 'No especificada';
+  end if;
+
+  select id into found_id
+  from municipios
+  where normalize_text(nombre) = normalize_text(clean_nombre)
+    and normalize_text(provincia) = normalize_text(clean_provincia)
+  limit 1;
+
+  if found_id is not null then
+    return found_id;
+  end if;
+
+  insert into municipios (nombre, provincia)
+  values (clean_nombre, clean_provincia)
+  returning id into found_id;
+
+  return found_id;
+end;
+$$ language plpgsql security definer;
+
 -- Trigger: crear perfil automáticamente al registrar usuario
 create or replace function handle_new_user()
 returns trigger as $$
+declare
+  municipio_uuid uuid;
 begin
-  insert into perfiles (id, nombre)
-  values (new.id, new.raw_user_meta_data->>'nombre');
+  municipio_uuid := get_or_create_municipio(
+    new.raw_user_meta_data->>'municipio_nombre',
+    new.raw_user_meta_data->>'municipio_provincia'
+  );
+
+  insert into perfiles (id, nombre, municipio_id)
+  values (
+    new.id,
+    coalesce(new.raw_user_meta_data->>'nombre', split_part(new.email, '@', 1)),
+    municipio_uuid
+  );
+
   return new;
 end;
 $$ language plpgsql security definer;

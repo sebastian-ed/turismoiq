@@ -36,18 +36,19 @@ async function login(email, password) {
   return await sb.auth.signInWithPassword({ email, password });
 }
 
-async function register(email, password, nombre, municipioId) {
+async function register(email, password, nombre, municipioNombre, municipioProvincia) {
   const { data, error } = await sb.auth.signUp({
-    email, password,
-    options: { data: { nombre } }
+    email,
+    password,
+    options: {
+      data: {
+        nombre,
+        municipio_nombre: municipioNombre,
+        municipio_provincia: municipioProvincia
+      }
+    }
   });
   if (error) return { error };
-  // Actualizar perfil con municipio
-  if (data.user) {
-    await sb.from('perfiles')
-      .update({ municipio_id: municipioId, nombre })
-      .eq('id', data.user.id);
-  }
   return { data };
 }
 

@@ -3,8 +3,8 @@
 //  Reemplazá SUPABASE_URL y SUPABASE_ANON_KEY con tus valores
 // ============================================================
 
-const SUPABASE_URL  = 'https://hggcbsjlodzapubtvwix.supabase.co';
-const SUPABASE_ANON = 'sb_publishable_MU66OWWhysN1RMWNLkAV-g_Hrd4yH-s';
+const SUPABASE_URL  = 'https://TU_PROYECTO.supabase.co';
+const SUPABASE_ANON = 'TU_ANON_KEY';
 
 const { createClient } = supabase;
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON);
@@ -36,18 +36,19 @@ async function login(email, password) {
   return await sb.auth.signInWithPassword({ email, password });
 }
 
-async function register(email, password, nombre, municipioId) {
+async function register(email, password, nombre, municipioNombre, municipioProvincia) {
   const { data, error } = await sb.auth.signUp({
-    email, password,
-    options: { data: { nombre } }
+    email,
+    password,
+    options: {
+      data: {
+        nombre,
+        municipio_nombre: municipioNombre,
+        municipio_provincia: municipioProvincia
+      }
+    }
   });
   if (error) return { error };
-  // Actualizar perfil con municipio
-  if (data.user) {
-    await sb.from('perfiles')
-      .update({ municipio_id: municipioId, nombre })
-      .eq('id', data.user.id);
-  }
   return { data };
 }
 

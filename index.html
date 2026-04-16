@@ -50,11 +50,18 @@
         <label class="form-label">Email institucional</label>
         <input id="reg-email" type="email" class="form-control" placeholder="municipio@ejemplo.com">
       </div>
-      <div class="form-group">
-        <label class="form-label">Municipio</label>
-        <select id="reg-municipio" class="form-control">
-          <option value="">Cargando municipios…</option>
-        </select>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Municipio</label>
+          <input id="reg-municipio" type="text" class="form-control" placeholder="Ej: Villa Carlos Paz">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Provincia</label>
+          <input id="reg-provincia" type="text" class="form-control" placeholder="Ej: Córdoba">
+        </div>
+      </div>
+      <div style="margin:-.35rem 0 1rem; font-size:.8rem; color:var(--text-2);">
+        Si el municipio no existe, se crea automáticamente durante el registro.
       </div>
       <div class="form-row">
         <div class="form-group">
@@ -95,16 +102,6 @@
     if (session) window.location.href = 'dashboard.html';
   })();
 
-  // Cargar municipios para el select
-  (async () => {
-    const munis = await getMunicipios();
-    const sel = document.getElementById('reg-municipio');
-    sel.innerHTML = '<option value="">— Seleccioná tu municipio —</option>';
-    munis.forEach(m => {
-      sel.innerHTML += `<option value="${m.id}">${m.nombre} (${m.provincia})</option>`;
-    });
-  })();
-
   function showTab(tab) {
     ['login','register','reset'].forEach(t => {
       document.getElementById(`tab-${t}`).style.display = 'none';
@@ -132,13 +129,14 @@
   async function doRegister() {
     const nombre    = document.getElementById('reg-nombre').value.trim();
     const email     = document.getElementById('reg-email').value.trim();
-    const muniId    = document.getElementById('reg-municipio').value;
+    const municipio = document.getElementById('reg-municipio').value.trim();
+    const provincia = document.getElementById('reg-provincia').value.trim();
     const pass      = document.getElementById('reg-pass').value;
     const pass2     = document.getElementById('reg-pass2').value;
-    if (!nombre || !email || !muniId || !pass) return showAlert('reg-alert', 'Completá todos los campos.');
+    if (!nombre || !email || !municipio || !provincia || !pass) return showAlert('reg-alert', 'Completá todos los campos.');
     if (pass !== pass2) return showAlert('reg-alert', 'Las contraseñas no coinciden.');
     if (pass.length < 8) return showAlert('reg-alert', 'La contraseña debe tener al menos 8 caracteres.');
-    const { error } = await register(email, pass, nombre, muniId);
+    const { error } = await register(email, pass, nombre, municipio, provincia);
     if (error) return showAlert('reg-alert', error.message);
     showAlert('reg-alert', 'Cuenta creada. Revisá tu email para confirmar.', 'success');
   }

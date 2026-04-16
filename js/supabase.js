@@ -3,26 +3,40 @@
 //  Reemplazá SUPABASE_URL y SUPABASE_ANON_KEY con tus valores
 // ============================================================
 
-const SUPABASE_URL  = 'https://qkuvlnziufqbjneiseif.supabase.co';
-const SUPABASE_ANON = 'sb_publishable_-1RM9q17OMBBc5LLUiZqtg_CHQCB64R';
+const SUPABASE_URL  = 'https://usjntyronwtblbgcwxso.supabase.co';
+const SUPABASE_ANON = 'sb_publishable_tbffnpGAvrPzYJS_1nTkwg_0tkkyT58';
 
 const { createClient } = supabase;
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON);
+
+const SUPABASE_CONFIG_OK =
+  !!SUPABASE_URL &&
+  !!SUPABASE_ANON &&
+  !SUPABASE_URL.includes('TU_PROYECTO') &&
+  !SUPABASE_ANON.includes('TU_ANON_KEY');
+
+function assertSupabaseConfig() {
+  if (SUPABASE_CONFIG_OK) return;
+  throw new Error('Faltan configurar SUPABASE_URL y SUPABASE_ANON en js/supabase.js');
+}
 
 // ─────────────────────────────────────────
 // AUTH
 // ─────────────────────────────────────────
 async function getSession() {
+  assertSupabaseConfig();
   const { data } = await sb.auth.getSession();
   return data.session;
 }
 
 async function getUser() {
+  assertSupabaseConfig();
   const { data } = await sb.auth.getUser();
   return data.user;
 }
 
 async function getPerfil() {
+  assertSupabaseConfig();
   const user = await getUser();
   if (!user) return null;
   const { data } = await sb.from('perfiles')
@@ -33,22 +47,31 @@ async function getPerfil() {
 }
 
 async function login(email, password) {
+  assertSupabaseConfig();
   return await sb.auth.signInWithPassword({ email, password });
 }
 
-async function register(email, password, nombre, municipioNombre, municipioProvincia) {
+async function register(email, password, nombre, municipio, provincia) {
+  assertSupabaseConfig();
+  const payload = {
+    nombre: (nombre || '').trim(),
+    municipio: (municipio || '').trim(),
+    provincia: (provincia || '').trim()
+  };
+
   const { data, error } = await sb.auth.signUp({
     email,
     password,
-    options: {
-      data: {
-        nombre,
-        municipio_nombre: municipioNombre,
-        municipio_provincia: municipioProvincia
-      }
-    }
+    options: { data: payload }
   });
-  if (error) return { error };
+
+  if (error) {
+    if ((error.message || '').includes('Database error saving new user')) {
+      return { error: new Error('Error de base al crear el usuario. Ejecutá el schema SQL actualizado en Supabase para recrear la función/trigger de alta.') };
+    }
+    return { error };
+  }
+
   return { data };
 }
 
@@ -58,6 +81,7 @@ async function logout() {
 }
 
 async function changePassword(newPassword) {
+  assertSupabaseConfig();
   return await sb.auth.updateUser({ password: newPassword });
 }
 
@@ -74,6 +98,7 @@ async function requireAuth() {
 // HELPERS CRUD GENÉRICOS
 // ─────────────────────────────────────────
 async function fetchAll(table, filters = {}, orderBy = 'created_at') {
+  assertSupabaseConfig();
   let q = sb.from(table).select('*').order(orderBy, { ascending: false });
   Object.entries(filters).forEach(([k, v]) => { q = q.eq(k, v); });
   const { data, error } = await q;
@@ -82,18 +107,21 @@ async function fetchAll(table, filters = {}, orderBy = 'created_at') {
 }
 
 async function insertRow(table, row) {
+  assertSupabaseConfig();
   const { data, error } = await sb.from(table).insert(row).select().single();
   if (error) throw error;
   return data;
 }
 
 async function updateRow(table, id, row) {
+  assertSupabaseConfig();
   const { data, error } = await sb.from(table).update(row).eq('id', id).select().single();
   if (error) throw error;
   return data;
 }
 
 async function deleteRow(table, id) {
+  assertSupabaseConfig();
   const { error } = await sb.from(table).delete().eq('id', id);
   if (error) throw error;
 }
@@ -102,6 +130,7 @@ async function deleteRow(table, id) {
 // ANALYTICS — Demanda
 // ─────────────────────────────────────────
 async function getKpisDemanda(municipioId, anio) {
+  assertSupabaseConfig();
   const { data } = await sb.from('visitantes')
     .select('cantidad, noches, gasto_estimado, fecha, origen_provincia, motivo, genero, edad_rango, canal_info, tipo_grupo')
     .eq('municipio_id', municipioId)
@@ -143,6 +172,7 @@ async function getKpisDemanda(municipioId, anio) {
 }
 
 async function getKpisOcupacion(municipioId, anio) {
+  assertSupabaseConfig();
   const { data } = await sb.from('ocupacion')
     .select('*, establecimientos(nombre, tipo)')
     .eq('municipio_id', municipioId)
@@ -169,6 +199,7 @@ async function getKpisOcupacion(municipioId, anio) {
 // MUNICIPIOS (para selector en registro)
 // ─────────────────────────────────────────
 async function getMunicipios() {
+  assertSupabaseConfig();
   const { data } = await sb.from('municipios').select('id, nombre, provincia').order('nombre');
   return data || [];
 }

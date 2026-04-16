@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="data:,">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -23,45 +24,42 @@
     </div>
 
     <!-- LOGIN -->
-    <div id="tab-login">
+    <form id="tab-login" onsubmit="event.preventDefault(); doLogin();">
       <div id="login-alert"></div>
       <div class="form-group">
         <label class="form-label">Email</label>
-        <input id="login-email" type="email" class="form-control" placeholder="municipio@ejemplo.com">
+        <input id="login-email" type="email" class="form-control" placeholder="municipio@ejemplo.com" autocomplete="email">
       </div>
       <div class="form-group">
         <label class="form-label">Contraseña</label>
-        <input id="login-pass" type="password" class="form-control" placeholder="••••••••">
+        <input id="login-pass" type="password" class="form-control" placeholder="••••••••" autocomplete="current-password">
       </div>
       <div style="text-align:right; margin-bottom:1rem;">
         <a href="#" onclick="showTab('reset')" style="font-size:.82rem; color:var(--text-2)">¿Olvidaste tu contraseña?</a>
       </div>
-      <button class="btn btn-primary btn-full" onclick="doLogin()">Ingresar</button>
-    </div>
+      <button type="submit" class="btn btn-primary btn-full">Ingresar</button>
+    </form>
 
     <!-- REGISTRO -->
-    <div id="tab-register" style="display:none">
+    <form id="tab-register" style="display:none" onsubmit="event.preventDefault(); doRegister();">
       <div id="reg-alert"></div>
       <div class="form-group">
         <label class="form-label">Nombre completo</label>
-        <input id="reg-nombre" type="text" class="form-control" placeholder="Juan Pérez">
+        <input id="reg-nombre" type="text" class="form-control" placeholder="Juan Pérez" autocomplete="name">
       </div>
       <div class="form-group">
         <label class="form-label">Email institucional</label>
-        <input id="reg-email" type="email" class="form-control" placeholder="municipio@ejemplo.com">
+        <input id="reg-email" type="email" class="form-control" placeholder="municipio@ejemplo.com" autocomplete="email">
       </div>
       <div class="form-row">
         <div class="form-group">
           <label class="form-label">Municipio</label>
-          <input id="reg-municipio" type="text" class="form-control" placeholder="Ej: Villa Carlos Paz">
+          <input id="reg-municipio" type="text" class="form-control" placeholder="Ej: Villa Urquiza">
         </div>
         <div class="form-group">
           <label class="form-label">Provincia</label>
-          <input id="reg-provincia" type="text" class="form-control" placeholder="Ej: Córdoba">
+          <input id="reg-provincia" type="text" class="form-control" placeholder="Ej: Buenos Aires">
         </div>
-      </div>
-      <div style="margin:-.35rem 0 1rem; font-size:.8rem; color:var(--text-2);">
-        Si el municipio no existe, se crea automáticamente durante el registro.
       </div>
       <div class="form-row">
         <div class="form-group">
@@ -73,24 +71,24 @@
           <input id="reg-pass2" type="password" class="form-control" placeholder="Repetir contraseña">
         </div>
       </div>
-      <button class="btn btn-primary btn-full" onclick="doRegister()">Crear cuenta</button>
-    </div>
+      <button type="submit" class="btn btn-primary btn-full">Crear cuenta</button>
+    </form>
 
     <!-- RESET PASSWORD -->
-    <div id="tab-reset" style="display:none">
+    <form id="tab-reset" style="display:none" onsubmit="event.preventDefault(); doReset();">
       <div id="reset-alert"></div>
       <p style="font-size:.85rem; color:var(--text-2); margin-bottom:1rem;">
         Ingresá tu email y te enviaremos un link para restablecer tu contraseña.
       </p>
       <div class="form-group">
         <label class="form-label">Email</label>
-        <input id="reset-email" type="email" class="form-control" placeholder="municipio@ejemplo.com">
+        <input id="reset-email" type="email" class="form-control" placeholder="municipio@ejemplo.com" autocomplete="email">
       </div>
-      <button class="btn btn-primary btn-full" onclick="doReset()">Enviar link</button>
+      <button type="submit" class="btn btn-primary btn-full">Enviar link</button>
       <div style="text-align:center; margin-top:.8rem;">
         <a href="#" onclick="showTab('login')" style="font-size:.82rem; color:var(--text-2)">← Volver al login</a>
       </div>
-    </div>
+    </form>
   </div>
 </div>
 
@@ -133,11 +131,15 @@
     const provincia = document.getElementById('reg-provincia').value.trim();
     const pass      = document.getElementById('reg-pass').value;
     const pass2     = document.getElementById('reg-pass2').value;
-    if (!nombre || !email || !municipio || !provincia || !pass) return showAlert('reg-alert', 'Completá todos los campos.');
+
+    if (!nombre || !email || !municipio || !provincia || !pass) {
+      return showAlert('reg-alert', 'Completá nombre, email, municipio, provincia y contraseña.');
+    }
     if (pass !== pass2) return showAlert('reg-alert', 'Las contraseñas no coinciden.');
     if (pass.length < 8) return showAlert('reg-alert', 'La contraseña debe tener al menos 8 caracteres.');
+
     const { error } = await register(email, pass, nombre, municipio, provincia);
-    if (error) return showAlert('reg-alert', error.message);
+    if (error) return showAlert('reg-alert', error.message || 'No se pudo crear la cuenta.');
     showAlert('reg-alert', 'Cuenta creada. Revisá tu email para confirmar.', 'success');
   }
 

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TurismoIQ — Perfil</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <h2>Turismo<span>IQ</span></h2>
+      <div class="sidebar-muni" id="sb-muni">—</div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">Principal</div>
+      <a class="nav-link" href="dashboard.html"><span class="icon">📊</span>Dashboard</a>
+      <div class="nav-section">Análisis</div>
+      <a class="nav-link" href="demanda.html"><span class="icon">👥</span>Demanda turística</a>
+      <a class="nav-link" href="oferta.html"><span class="icon">🏨</span>Oferta turística</a>
+      <div class="nav-section">Herramientas</div>
+      <a class="nav-link" href="reportes.html"><span class="icon">📄</span>Reportes</a>
+      <div class="nav-section">Cuenta</div>
+      <a class="nav-link active" href="perfil.html"><span class="icon">⚙️</span>Perfil y ajustes</a>
+      <a class="nav-link" href="#" onclick="logout()"><span class="icon">🚪</span>Cerrar sesión</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="sidebar-user">
+        <div class="user-avatar" id="sb-avatar">?</div>
+        <div class="user-info">
+          <div class="user-name" id="sb-uname">—</div>
+          <div class="user-role" id="sb-urole">—</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <span class="topbar-title">⚙️ Perfil y ajustes</span>
+    </div>
+
+    <div class="page-content">
+      <div style="max-width:640px">
+
+        <!-- Info del municipio -->
+        <div class="card">
+          <div class="card-title">🗺️ Información del municipio</div>
+          <div id="muni-info">
+            <div class="spinner"></div>
+          </div>
+        </div>
+
+        <!-- Datos del usuario -->
+        <div class="card">
+          <div class="card-title">👤 Datos de tu cuenta</div>
+          <div id="perfil-alert"></div>
+          <div class="form-group">
+            <label class="form-label">Nombre completo</label>
+            <input type="text" id="p-nombre" class="form-control">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email</label>
+            <input type="email" id="p-email" class="form-control" disabled style="opacity:.6;cursor:not-allowed">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Rol</label>
+            <input type="text" id="p-rol" class="form-control" disabled style="opacity:.6;cursor:not-allowed">
+          </div>
+          <button class="btn btn-primary" onclick="savePerfil()">Guardar cambios</button>
+        </div>
+
+        <!-- Cambio de contraseña -->
+        <div class="card">
+          <div class="card-title">🔐 Cambiar contraseña</div>
+          <div id="pass-alert"></div>
+          <div class="form-group">
+            <label class="form-label">Nueva contraseña</label>
+            <input type="password" id="new-pass" class="form-control" placeholder="Mínimo 8 caracteres">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Confirmar nueva contraseña</label>
+            <input type="password" id="conf-pass" class="form-control" placeholder="Repetir contraseña">
+          </div>
+          <button class="btn btn-primary" onclick="doChangePass()">Actualizar contraseña</button>
+        </div>
+
+        <!-- Datos del municipio (edición) -->
+        <div class="card" id="muni-edit-card" style="display:none">
+          <div class="card-title">✏️ Editar datos del municipio <span style="font-size:.8rem;color:var(--text-3)">(solo admins)</span></div>
+          <div id="muni-alert"></div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Nombre del municipio</label>
+              <input type="text" id="m-nombre" class="form-control">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Provincia</label>
+              <input type="text" id="m-provincia" class="form-control">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Población</label>
+            <input type="number" id="m-poblacion" class="form-control">
+          </div>
+          <button class="btn btn-accent" onclick="saveMunicipio()">Guardar municipio</button>
+        </div>
+
+        <!-- Cerrar sesión -->
+        <div class="card">
+          <div class="card-title">🚪 Sesión</div>
+          <p style="font-size:.88rem;color:var(--text-2);margin-bottom:1rem">Cerrá sesión de esta cuenta en este dispositivo.</p>
+          <button class="btn btn-danger" onclick="logout()">Cerrar sesión</button>
+        </div>
+
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="js/supabase.js"></script>
+<script>
+let perfil;
+
+async function init() {
+  await requireAuth();
+  perfil = await getPerfil();
+
+  const u = await getUser();
+  document.getElementById('sb-muni').textContent  = perfil?.municipios?.nombre || '—';
+  document.getElementById('sb-uname').textContent = perfil?.nombre || '—';
+  document.getElementById('sb-urole').textContent  = perfil?.rol || '—';
+  document.getElementById('sb-avatar').textContent = (perfil?.nombre||'?')[0].toUpperCase();
+
+  // Datos usuario
+  document.getElementById('p-nombre').value = perfil?.nombre || '';
+  document.getElementById('p-email').value  = u?.email || '';
+  document.getElementById('p-rol').value    = perfil?.rol || 'editor';
+
+  // Info municipio
+  const m = perfil?.municipios;
+  if (m) {
+    document.getElementById('muni-info').innerHTML = `
+      <div class="form-row">
+        <div><div class="form-label">Municipio</div><strong>${m.nombre}</strong></div>
+        <div><div class="form-label">Provincia</div><strong>${m.provincia}</strong></div>
+      </div>
+      ${m.poblacion ? `<div style="margin-top:.7rem"><div class="form-label">Población</div><strong>${Number(m.poblacion).toLocaleString('es-AR')} hab.</strong></div>` : ''}
+    `;
+  } else {
+    document.getElementById('muni-info').innerHTML = '<p style="color:var(--text-3)">No tenés municipio asignado. Contactá al administrador.</p>';
+  }
+
+  // Si es admin, mostrar edición de municipio
+  if (perfil?.rol === 'admin' && m) {
+    document.getElementById('muni-edit-card').style.display = 'block';
+    document.getElementById('m-nombre').value    = m.nombre || '';
+    document.getElementById('m-provincia').value = m.provincia || '';
+    document.getElementById('m-poblacion').value = m.poblacion || '';
+  }
+}
+
+async function savePerfil() {
+  const nombre = document.getElementById('p-nombre').value.trim();
+  if (!nombre) {
+    showAlert('perfil-alert', 'El nombre es obligatorio.', 'error');
+    return;
+  }
+  try {
+    await updateRow('perfiles', perfil.id, { nombre });
+    showAlert('perfil-alert', 'Datos actualizados correctamente.', 'success');
+    document.getElementById('sb-uname').textContent = nombre;
+    document.getElementById('sb-avatar').textContent = nombre[0].toUpperCase();
+  } catch(e) {
+    showAlert('perfil-alert', e.message, 'error');
+  }
+}
+
+async function doChangePass() {
+  const np = document.getElementById('new-pass').value;
+  const cp = document.getElementById('conf-pass').value;
+  if (!np || !cp) return showAlert('pass-alert', 'Completá ambos campos.', 'error');
+  if (np !== cp)  return showAlert('pass-alert', 'Las contraseñas no coinciden.', 'error');
+  if (np.length < 8) return showAlert('pass-alert', 'La contraseña debe tener al menos 8 caracteres.', 'error');
+  const { error } = await changePassword(np);
+  if (error) return showAlert('pass-alert', error.message, 'error');
+  showAlert('pass-alert', 'Contraseña actualizada exitosamente.', 'success');
+  document.getElementById('new-pass').value  = '';
+  document.getElementById('conf-pass').value = '';
+}
+
+async function saveMunicipio() {
+  const nombre    = document.getElementById('m-nombre').value.trim();
+  const provincia = document.getElementById('m-provincia').value.trim();
+  const poblacion = parseInt(document.getElementById('m-poblacion').value) || null;
+  if (!nombre || !provincia) return showAlert('muni-alert', 'Nombre y provincia son obligatorios.', 'error');
+  try {
+    await updateRow('municipios', perfil.municipio_id, { nombre, provincia, poblacion });
+    showAlert('muni-alert', 'Municipio actualizado.', 'success');
+    document.getElementById('sb-muni').textContent = nombre;
+  } catch(e) {
+    showAlert('muni-alert', e.message, 'error');
+  }
+}
+
+function showAlert(id, msg, type) {
+  document.getElementById(id).innerHTML = `<div class="alert alert-${type}">${msg}</div>`;
+  setTimeout(() => { document.getElementById(id).innerHTML = ''; }, 4000);
+}
+
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TurismoIQ — Acceso</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<div class="auth-page">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <h1>Turismo<span>IQ</span></h1>
+      <p>Inteligencia turística para municipios</p>
+    </div>
+
+    <div class="auth-tabs">
+      <div class="auth-tab active" onclick="showTab('login')">Iniciar sesión</div>
+      <div class="auth-tab" onclick="showTab('register')">Crear cuenta</div>
+    </div>
+
+    <!-- LOGIN -->
+    <div id="tab-login">
+      <div id="login-alert"></div>
+      <div class="form-group">
+        <label class="form-label">Email</label>
+        <input id="login-email" type="email" class="form-control" placeholder="municipio@ejemplo.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Contraseña</label>
+        <input id="login-pass" type="password" class="form-control" placeholder="••••••••">
+      </div>
+      <div style="text-align:right; margin-bottom:1rem;">
+        <a href="#" onclick="showTab('reset')" style="font-size:.82rem; color:var(--text-2)">¿Olvidaste tu contraseña?</a>
+      </div>
+      <button class="btn btn-primary btn-full" onclick="doLogin()">Ingresar</button>
+    </div>
+
+    <!-- REGISTRO -->
+    <div id="tab-register" style="display:none">
+      <div id="reg-alert"></div>
+      <div class="form-group">
+        <label class="form-label">Nombre completo</label>
+        <input id="reg-nombre" type="text" class="form-control" placeholder="Juan Pérez">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email institucional</label>
+        <input id="reg-email" type="email" class="form-control" placeholder="municipio@ejemplo.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Municipio</label>
+        <select id="reg-municipio" class="form-control">
+          <option value="">Cargando municipios…</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Contraseña</label>
+          <input id="reg-pass" type="password" class="form-control" placeholder="Mínimo 8 caracteres">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Confirmar</label>
+          <input id="reg-pass2" type="password" class="form-control" placeholder="Repetir contraseña">
+        </div>
+      </div>
+      <button class="btn btn-primary btn-full" onclick="doRegister()">Crear cuenta</button>
+    </div>
+
+    <!-- RESET PASSWORD -->
+    <div id="tab-reset" style="display:none">
+      <div id="reset-alert"></div>
+      <p style="font-size:.85rem; color:var(--text-2); margin-bottom:1rem;">
+        Ingresá tu email y te enviaremos un link para restablecer tu contraseña.
+      </p>
+      <div class="form-group">
+        <label class="form-label">Email</label>
+        <input id="reset-email" type="email" class="form-control" placeholder="municipio@ejemplo.com">
+      </div>
+      <button class="btn btn-primary btn-full" onclick="doReset()">Enviar link</button>
+      <div style="text-align:center; margin-top:.8rem;">
+        <a href="#" onclick="showTab('login')" style="font-size:.82rem; color:var(--text-2)">← Volver al login</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/supabase.js"></script>
+<script>
+  // Verificar si ya está logueado
+  (async () => {
+    const session = await getSession();
+    if (session) window.location.href = 'dashboard.html';
+  })();
+
+  // Cargar municipios para el select
+  (async () => {
+    const munis = await getMunicipios();
+    const sel = document.getElementById('reg-municipio');
+    sel.innerHTML = '<option value="">— Seleccioná tu municipio —</option>';
+    munis.forEach(m => {
+      sel.innerHTML += `<option value="${m.id}">${m.nombre} (${m.provincia})</option>`;
+    });
+  })();
+
+  function showTab(tab) {
+    ['login','register','reset'].forEach(t => {
+      document.getElementById(`tab-${t}`).style.display = 'none';
+    });
+    document.querySelectorAll('.auth-tab').forEach(el => el.classList.remove('active'));
+    document.getElementById(`tab-${tab}`).style.display = 'block';
+    const idx = ['login','register'].indexOf(tab);
+    if (idx >= 0) document.querySelectorAll('.auth-tab')[idx].classList.add('active');
+  }
+
+  function showAlert(id, msg, type = 'error') {
+    document.getElementById(id).innerHTML =
+      `<div class="alert alert-${type}">${msg}</div>`;
+  }
+
+  async function doLogin() {
+    const email = document.getElementById('login-email').value.trim();
+    const pass  = document.getElementById('login-pass').value;
+    if (!email || !pass) return showAlert('login-alert', 'Completá todos los campos.');
+    const { error } = await login(email, pass);
+    if (error) return showAlert('login-alert', error.message);
+    window.location.href = 'dashboard.html';
+  }
+
+  async function doRegister() {
+    const nombre    = document.getElementById('reg-nombre').value.trim();
+    const email     = document.getElementById('reg-email').value.trim();
+    const muniId    = document.getElementById('reg-municipio').value;
+    const pass      = document.getElementById('reg-pass').value;
+    const pass2     = document.getElementById('reg-pass2').value;
+    if (!nombre || !email || !muniId || !pass) return showAlert('reg-alert', 'Completá todos los campos.');
+    if (pass !== pass2) return showAlert('reg-alert', 'Las contraseñas no coinciden.');
+    if (pass.length < 8) return showAlert('reg-alert', 'La contraseña debe tener al menos 8 caracteres.');
+    const { error } = await register(email, pass, nombre, muniId);
+    if (error) return showAlert('reg-alert', error.message);
+    showAlert('reg-alert', 'Cuenta creada. Revisá tu email para confirmar.', 'success');
+  }
+
+  async function doReset() {
+    const email = document.getElementById('reset-email').value.trim();
+    if (!email) return showAlert('reset-alert', 'Ingresá tu email.');
+    const { error } = await sb.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin + '/perfil.html'
+    });
+    if (error) return showAlert('reset-alert', error.message);
+    showAlert('reset-alert', 'Link enviado. Revisá tu correo.', 'success');
+  }
+
+  // Enter key
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      const active = document.querySelector('[id^="tab-"]:not([style*="none"])');
+      if (active?.id === 'tab-login') doLogin();
+      else if (active?.id === 'tab-register') doRegister();
+      else if (active?.id === 'tab-reset') doReset();
+    }
+  });
+</script>
+</body>
+</html>

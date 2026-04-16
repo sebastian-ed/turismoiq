@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TurismoIQ — Demanda</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <h2>Turismo<span>IQ</span></h2>
+      <div class="sidebar-muni" id="sb-muni">—</div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">Principal</div>
+      <a class="nav-link" href="dashboard.html"><span class="icon">📊</span>Dashboard</a>
+      <div class="nav-section">Análisis</div>
+      <a class="nav-link active" href="demanda.html"><span class="icon">👥</span>Demanda turística</a>
+      <a class="nav-link" href="oferta.html"><span class="icon">🏨</span>Oferta turística</a>
+      <div class="nav-section">Herramientas</div>
+      <a class="nav-link" href="reportes.html"><span class="icon">📄</span>Reportes</a>
+      <div class="nav-section">Cuenta</div>
+      <a class="nav-link" href="perfil.html"><span class="icon">⚙️</span>Perfil y ajustes</a>
+      <a class="nav-link" href="#" onclick="logout()"><span class="icon">🚪</span>Cerrar sesión</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="sidebar-user">
+        <div class="user-avatar" id="sb-avatar">?</div>
+        <div class="user-info">
+          <div class="user-name" id="sb-uname">—</div>
+          <div class="user-role" id="sb-urole">—</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <span class="topbar-title">👥 Demanda turística</span>
+      <div class="topbar-actions">
+        <button class="btn btn-primary btn-sm" onclick="openModal()">+ Nuevo registro</button>
+        <button class="btn btn-outline btn-sm" onclick="openEncuesta()">⭐ Nueva encuesta</button>
+      </div>
+    </div>
+
+    <div class="page-content">
+      <!-- Filtros visitantes -->
+      <div class="card">
+        <div class="toolbar">
+          <input class="search-input" id="search" placeholder="Buscar por origen, motivo…" oninput="filterTable()">
+          <select class="form-control" style="width:auto" id="f-anio" onchange="loadVisitantes()">
+            <!-- años dinámicos -->
+          </select>
+          <select class="form-control" style="width:auto" id="f-motivo" onchange="filterTable()">
+            <option value="">Todos los motivos</option>
+            <option>Ocio</option><option>Negocios</option><option>VFR</option><option>Salud</option><option>Otro</option>
+          </select>
+          <button class="btn btn-outline btn-sm" onclick="loadVisitantes()">↻ Actualizar</button>
+        </div>
+        <div class="table-wrapper">
+          <table id="tbl-visitantes">
+            <thead>
+              <tr>
+                <th>Fecha</th><th>Cantidad</th><th>Origen</th><th>Motivo</th>
+                <th>Grupo</th><th>Noches</th><th>Gasto est.</th><th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-vis"></tbody>
+          </table>
+        </div>
+        <div id="vis-empty" class="empty-state" style="display:none">
+          <div class="icon">👥</div>
+          <p>No hay registros de visitantes. ¡Comenzá agregando datos!</p>
+        </div>
+      </div>
+
+      <!-- Encuestas -->
+      <div class="card">
+        <div class="card-title">⭐ Encuestas de satisfacción</div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th><th>General</th><th>Alojamiento</th><th>Gastronomía</th>
+                <th>Atractivos</th><th>Infra</th><th>¿Volvería?</th><th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-enc"></tbody>
+          </table>
+        </div>
+        <div id="enc-empty" class="empty-state" style="display:none">
+          <div class="icon">⭐</div>
+          <p>No hay encuestas cargadas.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- MODAL: Visitante -->
+<div class="modal-overlay" id="modal-vis">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-vis-title">Nuevo registro de visitantes</span>
+      <button class="modal-close" onclick="closeModal('modal-vis')">✕</button>
+    </div>
+    <div id="vis-form-alert"></div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Fecha *</label>
+        <input type="date" id="v-fecha" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Cantidad *</label>
+        <input type="number" id="v-cantidad" class="form-control" min="1" value="1">
+      </div>
+    </div>
+
+    <div class="form-row-3">
+      <div class="form-group">
+        <label class="form-label">País de origen</label>
+        <input type="text" id="v-pais" class="form-control" value="Argentina">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Provincia</label>
+        <input type="text" id="v-provincia" class="form-control" placeholder="Ej: Buenos Aires">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Ciudad</label>
+        <input type="text" id="v-ciudad" class="form-control" placeholder="Ej: Rosario">
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Rango de edad</label>
+        <select id="v-edad" class="form-control">
+          <option value="">No especifica</option>
+          <option>18-24</option><option>25-34</option><option>35-44</option>
+          <option>45-54</option><option>55-64</option><option>65+</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Género</label>
+        <select id="v-genero" class="form-control">
+          <option value="">No especifica</option>
+          <option value="M">Masculino</option>
+          <option value="F">Femenino</option>
+          <option value="Otro">Otro</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Motivo de viaje</label>
+        <select id="v-motivo" class="form-control">
+          <option value="">No especifica</option>
+          <option>Ocio</option><option>Negocios</option><option>VFR</option>
+          <option>Salud</option><option>Otro</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Tipo de grupo</label>
+        <select id="v-grupo" class="form-control">
+          <option value="">No especifica</option>
+          <option>Solo</option><option>Pareja</option><option>Familia</option>
+          <option>Amigos</option><option>Grupo organizado</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Noches de estadía</label>
+        <input type="number" id="v-noches" class="form-control" min="0" value="0">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Gasto estimado ($)</label>
+        <input type="number" id="v-gasto" class="form-control" min="0" placeholder="0">
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Canal por el que conoció el destino</label>
+      <select id="v-canal" class="form-control">
+        <option value="">No especifica</option>
+        <option>RRSS</option><option>Web</option><option>Boca a boca</option>
+        <option>Agencia</option><option>Otro</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Notas adicionales</label>
+      <textarea id="v-notas" class="form-control" rows="2" placeholder="Observaciones…"></textarea>
+    </div>
+
+    <div style="display:flex;gap:.8rem;justify-content:flex-end">
+      <button class="btn btn-outline" onclick="closeModal('modal-vis')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveVisitante()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Encuesta -->
+<div class="modal-overlay" id="modal-enc">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Nueva encuesta de satisfacción</span>
+      <button class="modal-close" onclick="closeModal('modal-enc')">✕</button>
+    </div>
+    <div id="enc-form-alert"></div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Fecha *</label>
+        <input type="date" id="e-fecha" class="form-control">
+      </div>
+    </div>
+    <div class="form-row-3">
+      <div class="form-group"><label class="form-label">General (1-5)</label><input type="number" id="e-general" class="form-control" min="1" max="5"></div>
+      <div class="form-group"><label class="form-label">Alojamiento</label><input type="number" id="e-aloj" class="form-control" min="1" max="5"></div>
+      <div class="form-group"><label class="form-label">Gastronomía</label><input type="number" id="e-gastro" class="form-control" min="1" max="5"></div>
+    </div>
+    <div class="form-row-3">
+      <div class="form-group"><label class="form-label">Atractivos</label><input type="number" id="e-atr" class="form-control" min="1" max="5"></div>
+      <div class="form-group"><label class="form-label">Infraestructura</label><input type="number" id="e-infra" class="form-control" min="1" max="5"></div>
+      <div class="form-group"><label class="form-label">Seguridad</label><input type="number" id="e-seg" class="form-control" min="1" max="5"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">¿Volvería?</label>
+        <select id="e-volveria" class="form-control"><option value="">—</option><option value="true">Sí</option><option value="false">No</option></select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">¿Recomendaría?</label>
+        <select id="e-recom" class="form-control"><option value="">—</option><option value="true">Sí</option><option value="false">No</option></select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Comentarios</label>
+      <textarea id="e-comments" class="form-control" rows="2"></textarea>
+    </div>
+    <div style="display:flex;gap:.8rem;justify-content:flex-end">
+      <button class="btn btn-outline" onclick="closeModal('modal-enc')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveEncuesta()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/supabase.js"></script>
+<script>
+let perfil, visitantes = [], encuestas = [], editId = null;
+
+async function init() {
+  await requireAuth();
+  perfil = await getPerfil();
+  document.getElementById('sb-muni').textContent  = perfil?.municipios?.nombre || '—';
+  document.getElementById('sb-uname').textContent = perfil?.nombre || '—';
+  document.getElementById('sb-urole').textContent  = perfil?.rol || '—';
+  document.getElementById('sb-avatar').textContent = (perfil?.nombre || '?')[0].toUpperCase();
+
+  const sel = document.getElementById('f-anio');
+  const ay = new Date().getFullYear();
+  for (let y = ay; y >= ay-5; y--) sel.innerHTML += `<option value="${y}">${y}</option>`;
+
+  // Default date
+  document.getElementById('v-fecha').value = new Date().toISOString().slice(0,10);
+  document.getElementById('e-fecha').value = new Date().toISOString().slice(0,10);
+
+  await loadVisitantes();
+  await loadEncuestas();
+}
+
+async function loadVisitantes() {
+  const anio = document.getElementById('f-anio').value;
+  visitantes = await fetchAll('visitantes', { municipio_id: perfil.municipio_id }, 'fecha');
+  visitantes = visitantes.filter(v => v.fecha?.startsWith(anio)).reverse();
+  filterTable();
+}
+
+function filterTable() {
+  const q = document.getElementById('search').value.toLowerCase();
+  const m = document.getElementById('f-motivo').value;
+  const filtered = visitantes.filter(v => {
+    const matchQ = !q || [v.origen_provincia,v.origen_ciudad,v.motivo,v.tipo_grupo].join(' ').toLowerCase().includes(q);
+    const matchM = !m || v.motivo === m;
+    return matchQ && matchM;
+  });
+  const tbody = document.getElementById('tbody-vis');
+  tbody.innerHTML = '';
+  document.getElementById('vis-empty').style.display = filtered.length ? 'none' : 'block';
+  filtered.forEach(v => {
+    tbody.innerHTML += `<tr>
+      <td>${v.fecha}</td>
+      <td><strong>${v.cantidad}</strong></td>
+      <td>${[v.origen_ciudad, v.origen_provincia, v.origen_pais].filter(Boolean).join(', ') || '—'}</td>
+      <td><span class="badge badge-blue">${v.motivo||'—'}</span></td>
+      <td>${v.tipo_grupo||'—'}</td>
+      <td>${v.noches ?? 0}</td>
+      <td>$${Number(v.gasto_estimado||0).toLocaleString('es-AR')}</td>
+      <td>
+        <button class="btn btn-outline btn-sm" onclick="editVisitante('${v.id}')">✏️</button>
+        <button class="btn btn-danger btn-sm" onclick="delVisitante('${v.id}')">🗑️</button>
+      </td>
+    </tr>`;
+  });
+}
+
+async function loadEncuestas() {
+  encuestas = await fetchAll('encuestas', { municipio_id: perfil.municipio_id }, 'fecha');
+  const tbody = document.getElementById('tbody-enc');
+  tbody.innerHTML = '';
+  document.getElementById('enc-empty').style.display = encuestas.length ? 'none' : 'block';
+  encuestas.forEach(e => {
+    const stars = n => n ? '⭐'.repeat(n) : '—';
+    tbody.innerHTML += `<tr>
+      <td>${e.fecha}</td>
+      <td>${stars(e.punt_general)}</td>
+      <td>${stars(e.punt_alojamiento)}</td>
+      <td>${stars(e.punt_gastronomia)}</td>
+      <td>${stars(e.punt_atractivos)}</td>
+      <td>${stars(e.punt_infraestructura)}</td>
+      <td>${e.volveria === true ? '✅ Sí' : e.volveria === false ? '❌ No' : '—'}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="delEncuesta('${e.id}')">🗑️</button></td>
+    </tr>`;
+  });
+}
+
+function openModal() {
+  editId = null;
+  document.getElementById('modal-vis-title').textContent = 'Nuevo registro de visitantes';
+  ['v-fecha','v-cantidad','v-pais','v-provincia','v-ciudad','v-edad','v-genero','v-motivo','v-grupo','v-noches','v-gasto','v-canal','v-notas'].forEach(id => {
+    const el = document.getElementById(id);
+    if (id === 'v-cantidad') el.value = 1;
+    else if (id === 'v-noches') el.value = 0;
+    else if (id === 'v-pais') el.value = 'Argentina';
+    else if (id === 'v-fecha') el.value = new Date().toISOString().slice(0,10);
+    else el.value = '';
+  });
+  document.getElementById('modal-vis').classList.add('open');
+}
+
+function openEncuesta() {
+  document.getElementById('modal-enc').classList.add('open');
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function editVisitante(id) {
+  const v = visitantes.find(x => x.id === id);
+  if (!v) return;
+  editId = id;
+  document.getElementById('modal-vis-title').textContent = 'Editar registro';
+  document.getElementById('v-fecha').value     = v.fecha || '';
+  document.getElementById('v-cantidad').value  = v.cantidad || 1;
+  document.getElementById('v-pais').value      = v.origen_pais || 'Argentina';
+  document.getElementById('v-provincia').value = v.origen_provincia || '';
+  document.getElementById('v-ciudad').value    = v.origen_ciudad || '';
+  document.getElementById('v-edad').value      = v.edad_rango || '';
+  document.getElementById('v-genero').value    = v.genero || '';
+  document.getElementById('v-motivo').value    = v.motivo || '';
+  document.getElementById('v-grupo').value     = v.tipo_grupo || '';
+  document.getElementById('v-noches').value    = v.noches ?? 0;
+  document.getElementById('v-gasto').value     = v.gasto_estimado || '';
+  document.getElementById('v-canal').value     = v.canal_info || '';
+  document.getElementById('v-notas').value     = v.notas || '';
+  document.getElementById('modal-vis').classList.add('open');
+}
+
+async function saveVisitante() {
+  const fecha    = document.getElementById('v-fecha').value;
+  const cantidad = parseInt(document.getElementById('v-cantidad').value);
+  if (!fecha || !cantidad) {
+    document.getElementById('vis-form-alert').innerHTML = '<div class="alert alert-error">Fecha y cantidad son obligatorios.</div>';
+    return;
+  }
+  const row = {
+    municipio_id:    perfil.municipio_id,
+    fecha, cantidad,
+    origen_pais:     document.getElementById('v-pais').value,
+    origen_provincia: document.getElementById('v-provincia').value,
+    origen_ciudad:   document.getElementById('v-ciudad').value,
+    edad_rango:      document.getElementById('v-edad').value,
+    genero:          document.getElementById('v-genero').value,
+    motivo:          document.getElementById('v-motivo').value,
+    tipo_grupo:      document.getElementById('v-grupo').value,
+    noches:          parseInt(document.getElementById('v-noches').value) || 0,
+    gasto_estimado:  parseFloat(document.getElementById('v-gasto').value) || null,
+    canal_info:      document.getElementById('v-canal').value,
+    notas:           document.getElementById('v-notas').value,
+  };
+  try {
+    if (editId) await updateRow('visitantes', editId, row);
+    else await insertRow('visitantes', row);
+    closeModal('modal-vis');
+    await loadVisitantes();
+  } catch(e) {
+    document.getElementById('vis-form-alert').innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+  }
+}
+
+async function delVisitante(id) {
+  if (!confirm('¿Eliminar este registro?')) return;
+  await deleteRow('visitantes', id);
+  await loadVisitantes();
+}
+
+async function saveEncuesta() {
+  const fecha = document.getElementById('e-fecha').value;
+  if (!fecha) {
+    document.getElementById('enc-form-alert').innerHTML = '<div class="alert alert-error">La fecha es obligatoria.</div>';
+    return;
+  }
+  const n = id => parseInt(document.getElementById(id).value) || null;
+  const b = id => { const v = document.getElementById(id).value; return v === '' ? null : v === 'true'; };
+  const row = {
+    municipio_id: perfil.municipio_id, fecha,
+    punt_general: n('e-general'), punt_alojamiento: n('e-aloj'),
+    punt_gastronomia: n('e-gastro'), punt_atractivos: n('e-atr'),
+    punt_infraestructura: n('e-infra'), punt_seguridad: n('e-seg'),
+    volveria: b('e-volveria'), recomendaria: b('e-recom'),
+    comentarios: document.getElementById('e-comments').value,
+  };
+  try {
+    await insertRow('encuestas', row);
+    closeModal('modal-enc');
+    await loadEncuestas();
+  } catch(e) {
+    document.getElementById('enc-form-alert').innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+  }
+}
+
+async function delEncuesta(id) {
+  if (!confirm('¿Eliminar esta encuesta?')) return;
+  await deleteRow('encuestas', id);
+  await loadEncuestas();
+}
+
+init();
+</script>
+</body>
+</html>

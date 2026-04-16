@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TurismoIQ — Oferta</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <h2>Turismo<span>IQ</span></h2>
+      <div class="sidebar-muni" id="sb-muni">—</div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">Principal</div>
+      <a class="nav-link" href="dashboard.html"><span class="icon">📊</span>Dashboard</a>
+      <div class="nav-section">Análisis</div>
+      <a class="nav-link" href="demanda.html"><span class="icon">👥</span>Demanda turística</a>
+      <a class="nav-link active" href="oferta.html"><span class="icon">🏨</span>Oferta turística</a>
+      <div class="nav-section">Herramientas</div>
+      <a class="nav-link" href="reportes.html"><span class="icon">📄</span>Reportes</a>
+      <div class="nav-section">Cuenta</div>
+      <a class="nav-link" href="perfil.html"><span class="icon">⚙️</span>Perfil y ajustes</a>
+      <a class="nav-link" href="#" onclick="logout()"><span class="icon">🚪</span>Cerrar sesión</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="sidebar-user">
+        <div class="user-avatar" id="sb-avatar">?</div>
+        <div class="user-info">
+          <div class="user-name" id="sb-uname">—</div>
+          <div class="user-role" id="sb-urole">—</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <span class="topbar-title">🏨 Oferta turística</span>
+      <div class="topbar-actions">
+        <button class="btn btn-primary btn-sm" onclick="openEstab()">+ Establecimiento</button>
+        <button class="btn btn-outline btn-sm" onclick="openOcupacion()">📊 Cargar ocupación</button>
+      </div>
+    </div>
+
+    <div class="page-content">
+      <!-- Resumen por tipo -->
+      <div class="kpi-grid" id="kpi-oferta"></div>
+
+      <!-- Tabla establecimientos -->
+      <div class="card">
+        <div class="card-title">🏢 Establecimientos registrados</div>
+        <div class="toolbar">
+          <input class="search-input" id="search" placeholder="Buscar…" oninput="filterEstab()">
+          <select class="form-control" style="width:auto" id="f-tipo" onchange="filterEstab()">
+            <option value="">Todos los tipos</option>
+            <option>Alojamiento</option><option>Gastronomia</option><option>Atractivo</option>
+            <option>Agencia</option><option>Transporte</option><option>Comercio</option>
+          </select>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Nombre</th><th>Tipo</th><th>Subtipo</th><th>Capacidad</th><th>Categoría</th><th>Estado</th><th>Acciones</th></tr>
+            </thead>
+            <tbody id="tbody-estab"></tbody>
+          </table>
+        </div>
+        <div id="estab-empty" class="empty-state" style="display:none">
+          <div class="icon">🏨</div>
+          <p>No hay establecimientos. ¡Comenzá agregando la oferta de tu destino!</p>
+        </div>
+      </div>
+
+      <!-- Ocupación mensual -->
+      <div class="card">
+        <div class="card-title">📈 Ocupación mensual registrada
+          <select class="year-select" id="ocu-anio" onchange="loadOcupacion()" style="margin-left:auto"></select>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Establecimiento</th><th>Mes</th><th>Disponibles</th><th>Ocupadas</th><th>Tasa %</th><th>Pernoctaciones</th><th>Ingresos est.</th><th>Acciones</th></tr>
+            </thead>
+            <tbody id="tbody-ocu"></tbody>
+          </table>
+        </div>
+        <div id="ocu-empty" class="empty-state" style="display:none">
+          <div class="icon">📊</div><p>Sin registros de ocupación.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- MODAL: Establecimiento -->
+<div class="modal-overlay" id="modal-estab">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="estab-title">Nuevo establecimiento</span>
+      <button class="modal-close" onclick="closeModal('modal-estab')">✕</button>
+    </div>
+    <div id="estab-alert"></div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Nombre *</label>
+        <input type="text" id="est-nombre" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Tipo *</label>
+        <select id="est-tipo" class="form-control">
+          <option>Alojamiento</option><option>Gastronomia</option><option>Atractivo</option>
+          <option>Agencia</option><option>Transporte</option><option>Comercio</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Subtipo</label>
+        <input type="text" id="est-subtipo" class="form-control" placeholder="Hotel, Restaurante, Museo…">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Categoría</label>
+        <input type="text" id="est-cat" class="form-control" placeholder="3 estrellas, Tenedor…">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Dirección</label>
+      <input type="text" id="est-dir" class="form-control">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Teléfono</label>
+        <input type="text" id="est-tel" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email</label>
+        <input type="email" id="est-email" class="form-control">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Web</label>
+        <input type="url" id="est-web" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Capacidad (plazas)</label>
+        <input type="number" id="est-cap" class="form-control" min="0">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Notas</label>
+      <textarea id="est-notas" class="form-control" rows="2"></textarea>
+    </div>
+    <div style="display:flex;gap:.8rem;justify-content:flex-end">
+      <button class="btn btn-outline" onclick="closeModal('modal-estab')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveEstab()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Ocupación -->
+<div class="modal-overlay" id="modal-ocu">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Registrar ocupación mensual</span>
+      <button class="modal-close" onclick="closeModal('modal-ocu')">✕</button>
+    </div>
+    <div id="ocu-alert"></div>
+    <div class="form-group">
+      <label class="form-label">Establecimiento *</label>
+      <select id="ocu-estab" class="form-control"></select>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Año *</label>
+        <input type="number" id="ocu-yr" class="form-control" value="">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Mes *</label>
+        <select id="ocu-mes" class="form-control">
+          <option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option>
+          <option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option>
+          <option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option>
+          <option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Plazas disponibles</label>
+        <input type="number" id="ocu-disp" class="form-control" min="0">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Plazas ocupadas</label>
+        <input type="number" id="ocu-ocup" class="form-control" min="0">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Pernoctaciones</label>
+        <input type="number" id="ocu-pern" class="form-control" min="0">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Ingresos estimados ($)</label>
+        <input type="number" id="ocu-ing" class="form-control" min="0">
+      </div>
+    </div>
+    <div style="display:flex;gap:.8rem;justify-content:flex-end">
+      <button class="btn btn-outline" onclick="closeModal('modal-ocu')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveOcupacion()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/supabase.js"></script>
+<script>
+let perfil, estabs = [], ocupaciones = [], editEstabId = null;
+const MESES_N = ['','Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+
+async function init() {
+  await requireAuth();
+  perfil = await getPerfil();
+  document.getElementById('sb-muni').textContent  = perfil?.municipios?.nombre || '—';
+  document.getElementById('sb-uname').textContent = perfil?.nombre || '—';
+  document.getElementById('sb-urole').textContent  = perfil?.rol || '—';
+  document.getElementById('sb-avatar').textContent = (perfil?.nombre||'?')[0].toUpperCase();
+
+  const ay = new Date().getFullYear();
+  const sel = document.getElementById('ocu-anio');
+  for (let y = ay; y >= ay-5; y--) sel.innerHTML += `<option value="${y}">${y}</option>`;
+  document.getElementById('ocu-yr').value = ay;
+
+  await loadEstabs();
+  await loadOcupacion();
+}
+
+async function loadEstabs() {
+  estabs = await fetchAll('establecimientos', { municipio_id: perfil.municipio_id }, 'nombre');
+  // KPIs
+  const tipos = {};
+  estabs.forEach(e => { tipos[e.tipo] = (tipos[e.tipo]||0) + 1; });
+  const icons = { Alojamiento:'🏨', Gastronomia:'🍽️', Atractivo:'🗺️', Agencia:'✈️', Transporte:'🚌', Comercio:'🛒' };
+  document.getElementById('kpi-oferta').innerHTML = Object.entries(tipos).map(([t,n]) =>
+    `<div class="kpi-card"><div class="kpi-label">${icons[t]||'📍'} ${t}</div><div class="kpi-value">${n}</div><div class="kpi-sub">establecimientos</div></div>`
+  ).join('');
+  // Select ocupación
+  const sel = document.getElementById('ocu-estab');
+  sel.innerHTML = '<option value="">— Seleccioná —</option>';
+  estabs.filter(e=>e.activo).forEach(e => {
+    sel.innerHTML += `<option value="${e.id}">${e.nombre} (${e.tipo})</option>`;
+  });
+  filterEstab();
+}
+
+function filterEstab() {
+  const q = document.getElementById('search').value.toLowerCase();
+  const t = document.getElementById('f-tipo').value;
+  const filtered = estabs.filter(e =>
+    (!q || e.nombre.toLowerCase().includes(q) || (e.subtipo||'').toLowerCase().includes(q)) &&
+    (!t || e.tipo === t)
+  );
+  const tbody = document.getElementById('tbody-estab');
+  tbody.innerHTML = '';
+  document.getElementById('estab-empty').style.display = filtered.length ? 'none' : 'block';
+  filtered.forEach(e => {
+    tbody.innerHTML += `<tr>
+      <td><strong>${e.nombre}</strong></td>
+      <td><span class="badge badge-blue">${e.tipo}</span></td>
+      <td>${e.subtipo||'—'}</td>
+      <td>${e.capacidad ?? '—'}</td>
+      <td>${e.categoria||'—'}</td>
+      <td><span class="badge ${e.activo ? 'badge-green':'badge-red'}">${e.activo?'Activo':'Inactivo'}</span></td>
+      <td>
+        <button class="btn btn-outline btn-sm" onclick="editEstab('${e.id}')">✏️</button>
+        <button class="btn btn-danger btn-sm" onclick="delEstab('${e.id}')">🗑️</button>
+      </td>
+    </tr>`;
+  });
+}
+
+async function loadOcupacion() {
+  const anio = parseInt(document.getElementById('ocu-anio').value);
+  const { data } = await sb.from('ocupacion')
+    .select('*, establecimientos(nombre)')
+    .eq('municipio_id', perfil.municipio_id)
+    .eq('anio', anio)
+    .order('mes');
+  ocupaciones = data || [];
+  const tbody = document.getElementById('tbody-ocu');
+  tbody.innerHTML = '';
+  document.getElementById('ocu-empty').style.display = ocupaciones.length ? 'none' : 'block';
+  ocupaciones.forEach(o => {
+    const tasa = o.plazas_disponibles > 0 ? ((o.plazas_ocupadas/o.plazas_disponibles)*100).toFixed(1) : '—';
+    const cls = tasa !== '—' ? (tasa >= 60 ? 'badge-green' : tasa >= 30 ? 'badge-orange' : 'badge-red') : '';
+    tbody.innerHTML += `<tr>
+      <td>${o.establecimientos?.nombre||'—'}</td>
+      <td>${MESES_N[o.mes]}</td>
+      <td>${o.plazas_disponibles ?? '—'}</td>
+      <td>${o.plazas_ocupadas ?? '—'}</td>
+      <td><span class="badge ${cls}">${tasa}%</span></td>
+      <td>${o.pernoctaciones ?? '—'}</td>
+      <td>$${Number(o.ingresos_estimados||0).toLocaleString('es-AR')}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="delOcupacion('${o.id}')">🗑️</button></td>
+    </tr>`;
+  });
+}
+
+function openEstab() {
+  editEstabId = null;
+  document.getElementById('estab-title').textContent = 'Nuevo establecimiento';
+  ['est-nombre','est-subtipo','est-cat','est-dir','est-tel','est-email','est-web','est-cap','est-notas'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('est-tipo').value = 'Alojamiento';
+  document.getElementById('modal-estab').classList.add('open');
+}
+
+function editEstab(id) {
+  const e = estabs.find(x => x.id === id);
+  if (!e) return;
+  editEstabId = id;
+  document.getElementById('estab-title').textContent = 'Editar establecimiento';
+  document.getElementById('est-nombre').value  = e.nombre || '';
+  document.getElementById('est-tipo').value    = e.tipo || 'Alojamiento';
+  document.getElementById('est-subtipo').value = e.subtipo || '';
+  document.getElementById('est-cat').value     = e.categoria || '';
+  document.getElementById('est-dir').value     = e.direccion || '';
+  document.getElementById('est-tel').value     = e.telefono || '';
+  document.getElementById('est-email').value   = e.email || '';
+  document.getElementById('est-web').value     = e.web || '';
+  document.getElementById('est-cap').value     = e.capacidad || '';
+  document.getElementById('est-notas').value   = e.notas || '';
+  document.getElementById('modal-estab').classList.add('open');
+}
+
+async function saveEstab() {
+  const nombre = document.getElementById('est-nombre').value.trim();
+  if (!nombre) {
+    document.getElementById('estab-alert').innerHTML = '<div class="alert alert-error">El nombre es obligatorio.</div>';
+    return;
+  }
+  const row = {
+    municipio_id: perfil.municipio_id,
+    nombre, tipo: document.getElementById('est-tipo').value,
+    subtipo:   document.getElementById('est-subtipo').value,
+    categoria: document.getElementById('est-cat').value,
+    direccion: document.getElementById('est-dir').value,
+    telefono:  document.getElementById('est-tel').value,
+    email:     document.getElementById('est-email').value,
+    web:       document.getElementById('est-web').value,
+    capacidad: parseInt(document.getElementById('est-cap').value) || null,
+    notas:     document.getElementById('est-notas').value,
+  };
+  try {
+    if (editEstabId) await updateRow('establecimientos', editEstabId, row);
+    else await insertRow('establecimientos', row);
+    closeModal('modal-estab');
+    await loadEstabs();
+  } catch(e) {
+    document.getElementById('estab-alert').innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+  }
+}
+
+async function delEstab(id) {
+  if (!confirm('¿Eliminar este establecimiento?')) return;
+  await deleteRow('establecimientos', id);
+  await loadEstabs();
+}
+
+function openOcupacion() { document.getElementById('modal-ocu').classList.add('open'); }
+
+async function saveOcupacion() {
+  const estabId = document.getElementById('ocu-estab').value;
+  const anio    = parseInt(document.getElementById('ocu-yr').value);
+  const mes     = parseInt(document.getElementById('ocu-mes').value);
+  if (!estabId || !anio || !mes) {
+    document.getElementById('ocu-alert').innerHTML = '<div class="alert alert-error">Establecimiento, año y mes son obligatorios.</div>';
+    return;
+  }
+  const row = {
+    municipio_id: perfil.municipio_id,
+    establecimiento_id: estabId, anio, mes,
+    plazas_disponibles: parseInt(document.getElementById('ocu-disp').value) || null,
+    plazas_ocupadas:    parseInt(document.getElementById('ocu-ocup').value) || null,
+    pernoctaciones:     parseInt(document.getElementById('ocu-pern').value) || null,
+    ingresos_estimados: parseFloat(document.getElementById('ocu-ing').value) || null,
+  };
+  try {
+    await insertRow('ocupacion', row);
+    closeModal('modal-ocu');
+    await loadOcupacion();
+  } catch(e) {
+    document.getElementById('ocu-alert').innerHTML = `<div class="alert alert-error">${e.message || 'Ya existe un registro para ese mes/establecimiento.'}</div>`;
+  }
+}
+
+async function delOcupacion(id) {
+  if (!confirm('¿Eliminar este registro?')) return;
+  await deleteRow('ocupacion', id);
+  await loadOcupacion();
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+init();
+</script>
+</body>
+</html>

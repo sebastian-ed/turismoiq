@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TurismoIQ — Reportes</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- SheetJS -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <!-- jsPDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <h2>Turismo<span>IQ</span></h2>
+      <div class="sidebar-muni" id="sb-muni">—</div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">Principal</div>
+      <a class="nav-link" href="dashboard.html"><span class="icon">📊</span>Dashboard</a>
+      <div class="nav-section">Análisis</div>
+      <a class="nav-link" href="demanda.html"><span class="icon">👥</span>Demanda turística</a>
+      <a class="nav-link" href="oferta.html"><span class="icon">🏨</span>Oferta turística</a>
+      <div class="nav-section">Herramientas</div>
+      <a class="nav-link active" href="reportes.html"><span class="icon">📄</span>Reportes</a>
+      <div class="nav-section">Cuenta</div>
+      <a class="nav-link" href="perfil.html"><span class="icon">⚙️</span>Perfil y ajustes</a>
+      <a class="nav-link" href="#" onclick="logout()"><span class="icon">🚪</span>Cerrar sesión</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="sidebar-user">
+        <div class="user-avatar" id="sb-avatar">?</div>
+        <div class="user-info">
+          <div class="user-name" id="sb-uname">—</div>
+          <div class="user-role" id="sb-urole">—</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <span class="topbar-title">📄 Reportes y exportación</span>
+      <div class="topbar-actions">
+        <select class="year-select" id="year-sel" onchange="loadPreview()"></select>
+      </div>
+    </div>
+
+    <div class="page-content">
+      <div id="rep-loading" class="spinner"></div>
+      <div id="rep-content" style="display:none">
+
+        <!-- Botones de exportación -->
+        <div class="card">
+          <div class="card-title">⚡ Exportación rápida</div>
+          <div style="display:flex;flex-wrap:wrap;gap:1rem;">
+            <div style="flex:1;min-width:220px;border:1px solid var(--border);border-radius:var(--radius);padding:1.2rem">
+              <div style="font-weight:700;margin-bottom:.4rem">📊 Excel completo</div>
+              <div style="font-size:.82rem;color:var(--text-2);margin-bottom:.8rem">Visitantes, encuestas, establecimientos y ocupación en múltiples hojas.</div>
+              <button class="btn btn-accent" onclick="exportExcel()">⬇️ Descargar Excel</button>
+            </div>
+            <div style="flex:1;min-width:220px;border:1px solid var(--border);border-radius:var(--radius);padding:1.2rem">
+              <div style="font-weight:700;margin-bottom:.4rem">📄 Informe PDF</div>
+              <div style="font-size:.82rem;color:var(--text-2);margin-bottom:.8rem">Informe ejecutivo con KPIs, tablas de demanda y oferta.</div>
+              <button class="btn btn-primary" onclick="exportPDF()">⬇️ Descargar PDF</button>
+            </div>
+            <div style="flex:1;min-width:220px;border:1px solid var(--border);border-radius:var(--radius);padding:1.2rem">
+              <div style="font-weight:700;margin-bottom:.4rem">📋 Solo visitantes (Excel)</div>
+              <div style="font-size:.82rem;color:var(--text-2);margin-bottom:.8rem">Tabla de registros de visitantes del año seleccionado.</div>
+              <button class="btn btn-outline" onclick="exportVisitantesExcel()">⬇️ Exportar</button>
+            </div>
+            <div style="flex:1;min-width:220px;border:1px solid var(--border);border-radius:var(--radius);padding:1.2rem">
+              <div style="font-weight:700;margin-bottom:.4rem">📋 Oferta turística (Excel)</div>
+              <div style="font-size:.82rem;color:var(--text-2);margin-bottom:.8rem">Establecimientos y ocupación mensual.</div>
+              <button class="btn btn-outline" onclick="exportOfertaExcel()">⬇️ Exportar</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Vista previa KPIs -->
+        <div class="card">
+          <div class="card-title">📊 Vista previa — Indicadores clave <span id="prev-anio" style="font-weight:400;color:var(--text-2)"></span></div>
+          <div class="kpi-grid" id="prev-kpis"></div>
+        </div>
+
+        <!-- Vista previa tabla visitantes -->
+        <div class="card">
+          <div class="card-title">👥 Vista previa — Visitantes</div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr><th>Fecha</th><th>Cantidad</th><th>Origen</th><th>Motivo</th><th>Noches</th><th>Gasto est.</th></tr>
+              </thead>
+              <tbody id="prev-vis"></tbody>
+            </table>
+          </div>
+          <div id="prev-vis-note" style="font-size:.78rem;color:var(--text-3);margin-top:.5rem"></div>
+        </div>
+
+        <!-- Vista previa establecimientos -->
+        <div class="card">
+          <div class="card-title">🏨 Vista previa — Oferta</div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr><th>Nombre</th><th>Tipo</th><th>Categoría</th><th>Capacidad</th></tr>
+              </thead>
+              <tbody id="prev-estab"></tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="js/supabase.js"></script>
+<script>
+let perfil, anio = new Date().getFullYear();
+let dataVis = [], dataEnc = [], dataEstab = [], dataOcu = [];
+
+async function init() {
+  await requireAuth();
+  perfil = await getPerfil();
+  document.getElementById('sb-muni').textContent  = perfil?.municipios?.nombre || '—';
+  document.getElementById('sb-uname').textContent = perfil?.nombre || '—';
+  document.getElementById('sb-urole').textContent  = perfil?.rol || '—';
+  document.getElementById('sb-avatar').textContent = (perfil?.nombre||'?')[0].toUpperCase();
+
+  const sel = document.getElementById('year-sel');
+  for (let y = anio; y >= anio-5; y--) sel.innerHTML += `<option value="${y}">${y}</option>`;
+  await loadPreview();
+}
+
+async function loadPreview() {
+  anio = parseInt(document.getElementById('year-sel').value);
+  document.getElementById('rep-loading').style.display = 'block';
+  document.getElementById('rep-content').style.display = 'none';
+  document.getElementById('prev-anio').textContent = `(${anio})`;
+
+  const mid = perfil.municipio_id;
+  [dataVis, dataEnc, dataEstab] = await Promise.all([
+    fetchAll('visitantes', { municipio_id: mid }, 'fecha'),
+    fetchAll('encuestas',  { municipio_id: mid }, 'fecha'),
+    fetchAll('establecimientos', { municipio_id: mid }, 'nombre'),
+  ]);
+  dataVis  = dataVis.filter(v => v.fecha?.startsWith(anio));
+  dataEnc  = dataEnc.filter(e => e.fecha?.startsWith(anio));
+  const { data } = await sb.from('ocupacion')
+    .select('*, establecimientos(nombre)')
+    .eq('municipio_id', mid).eq('anio', anio);
+  dataOcu = data || [];
+
+  // KPIs
+  const total  = dataVis.reduce((s,r) => s+(r.cantidad||1),0);
+  const noches = dataVis.reduce((s,r) => s+(r.noches||0),0);
+  const gasto  = dataVis.reduce((s,r) => s+(r.gasto_estimado||0),0);
+  const totD   = dataOcu.reduce((s,r) => s+(r.plazas_disponibles||0),0);
+  const totO   = dataOcu.reduce((s,r) => s+(r.plazas_ocupadas||0),0);
+  const tasa   = totD > 0 ? ((totO/totD)*100).toFixed(1) : '—';
+
+  document.getElementById('prev-kpis').innerHTML = `
+    ${kpi('Visitantes', fNum(total), 'total año')}
+    ${kpi('Estadía prom.', (total>0?(noches/total).toFixed(1):0)+' noches', '')}
+    ${kpi('Gasto total', '$'+fNum(gasto), 'estimado')}
+    ${kpi('Tasa ocupación', tasa+'%', 'promedio año', 'accent')}
+    ${kpi('Establecimientos', dataEstab.length, 'registrados')}
+    ${kpi('Encuestas', dataEnc.length, 'respondidas')}
+  `;
+
+  // Tabla visitantes (máx 20)
+  const tbody = document.getElementById('prev-vis');
+  tbody.innerHTML = '';
+  dataVis.slice(0,20).forEach(v => {
+    tbody.innerHTML += `<tr>
+      <td>${v.fecha}</td>
+      <td>${v.cantidad}</td>
+      <td>${[v.origen_ciudad,v.origen_provincia].filter(Boolean).join(', ')||'—'}</td>
+      <td>${v.motivo||'—'}</td>
+      <td>${v.noches??0}</td>
+      <td>$${Number(v.gasto_estimado||0).toLocaleString('es-AR')}</td>
+    </tr>`;
+  });
+  if (dataVis.length > 20) {
+    document.getElementById('prev-vis-note').textContent = `Mostrando 20 de ${dataVis.length} registros. El Excel incluye todos.`;
+  }
+
+  // Tabla oferta
+  const tbody2 = document.getElementById('prev-estab');
+  tbody2.innerHTML = '';
+  dataEstab.slice(0,15).forEach(e => {
+    tbody2.innerHTML += `<tr>
+      <td>${e.nombre}</td>
+      <td>${e.tipo}</td>
+      <td>${e.categoria||'—'}</td>
+      <td>${e.capacidad??'—'}</td>
+    </tr>`;
+  });
+
+  document.getElementById('rep-loading').style.display = 'none';
+  document.getElementById('rep-content').style.display = 'block';
+}
+
+// ─── EXCEL COMPLETO ────────────────────────────────────────
+function exportExcel() {
+  const wb = XLSX.utils.book_new();
+  const muni = perfil?.municipios?.nombre || 'Municipio';
+
+  // Hoja Visitantes
+  const visRows = dataVis.map(v => ({
+    Fecha: v.fecha, Cantidad: v.cantidad,
+    'País origen': v.origen_pais,
+    'Provincia origen': v.origen_provincia,
+    'Ciudad origen': v.origen_ciudad,
+    'Rango edad': v.edad_rango,
+    Género: v.genero, Motivo: v.motivo,
+    'Tipo grupo': v.tipo_grupo,
+    Noches: v.noches,
+    'Gasto estimado': v.gasto_estimado,
+    'Canal info': v.canal_info,
+    Notas: v.notas,
+  }));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(visRows), 'Visitantes');
+
+  // Hoja Encuestas
+  const encRows = dataEnc.map(e => ({
+    Fecha: e.fecha,
+    General: e.punt_general,
+    Alojamiento: e.punt_alojamiento,
+    Gastronomía: e.punt_gastronomia,
+    Atractivos: e.punt_atractivos,
+    Infraestructura: e.punt_infraestructura,
+    Seguridad: e.punt_seguridad,
+    Volvería: e.volveria === true ? 'Sí' : e.volveria === false ? 'No' : '',
+    Recomendaría: e.recomendaria === true ? 'Sí' : e.recomendaria === false ? 'No' : '',
+    Comentarios: e.comentarios,
+  }));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(encRows), 'Encuestas');
+
+  // Hoja Establecimientos
+  const estRows = dataEstab.map(e => ({
+    Nombre: e.nombre, Tipo: e.tipo, Subtipo: e.subtipo,
+    Categoría: e.categoria, Dirección: e.direccion,
+    Capacidad: e.capacidad, Teléfono: e.telefono,
+    Email: e.email, Web: e.web,
+    Activo: e.activo ? 'Sí' : 'No',
+  }));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(estRows), 'Establecimientos');
+
+  // Hoja Ocupación
+  const ocuRows = dataOcu.map(o => ({
+    Establecimiento: o.establecimientos?.nombre,
+    Año: o.anio, Mes: o.mes,
+    'Plazas disponibles': o.plazas_disponibles,
+    'Plazas ocupadas': o.plazas_ocupadas,
+    'Tasa ocupación %': o.plazas_disponibles > 0 ? +((o.plazas_ocupadas/o.plazas_disponibles)*100).toFixed(1) : null,
+    Pernoctaciones: o.pernoctaciones,
+    'Ingresos estimados': o.ingresos_estimados,
+  }));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(ocuRows), 'Ocupación');
+
+  XLSX.writeFile(wb, `TurismoIQ_${muni}_${anio}.xlsx`);
+}
+
+function exportVisitantesExcel() {
+  const wb = XLSX.utils.book_new();
+  const rows = dataVis.map(v => ({
+    Fecha: v.fecha, Cantidad: v.cantidad,
+    'Provincia origen': v.origen_provincia,
+    'Ciudad origen': v.origen_ciudad,
+    Motivo: v.motivo, 'Tipo grupo': v.tipo_grupo,
+    Noches: v.noches, 'Gasto estimado': v.gasto_estimado,
+  }));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Visitantes');
+  XLSX.writeFile(wb, `Visitantes_${perfil?.municipios?.nombre||''}_ ${anio}.xlsx`);
+}
+
+function exportOfertaExcel() {
+  const wb = XLSX.utils.book_new();
+  const rows = dataEstab.map(e => ({
+    Nombre: e.nombre, Tipo: e.tipo, Subtipo: e.subtipo,
+    Categoría: e.categoria, Capacidad: e.capacidad, Activo: e.activo?'Sí':'No',
+  }));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Establecimientos');
+  const ocuRows = dataOcu.map(o => ({
+    Establecimiento: o.establecimientos?.nombre,
+    Mes: o.mes,
+    'Plazas disp.': o.plazas_disponibles,
+    'Plazas ocup.': o.plazas_ocupadas,
+    'Tasa %': o.plazas_disponibles > 0 ? +((o.plazas_ocupadas/o.plazas_disponibles)*100).toFixed(1) : null,
+    Ingresos: o.ingresos_estimados,
+  }));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(ocuRows), 'Ocupación');
+  XLSX.writeFile(wb, `Oferta_${perfil?.municipios?.nombre||''}_${anio}.xlsx`);
+}
+
+// ─── PDF ────────────────────────────────────────────────────
+function exportPDF() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const muni = perfil?.municipios?.nombre || 'Municipio';
+  const prov = perfil?.municipios?.provincia || '';
+  const W = doc.internal.pageSize.getWidth();
+
+  // Header
+  doc.setFillColor(0, 63, 122);
+  doc.rect(0, 0, W, 28, 'F');
+  doc.setTextColor(255,255,255);
+  doc.setFontSize(18); doc.setFont(undefined,'bold');
+  doc.text('TurismoIQ', 14, 12);
+  doc.setFontSize(10); doc.setFont(undefined,'normal');
+  doc.text('Informe de Inteligencia Turística', 14, 19);
+  doc.setFontSize(9);
+  doc.text(`${muni}${prov ? ', ' + prov : ''} — Año ${anio}`, W-14, 19, { align:'right' });
+  doc.text(`Generado: ${new Date().toLocaleDateString('es-AR')}`, W-14, 25, { align:'right' });
+
+  let y = 36;
+  doc.setTextColor(26,35,51);
+
+  // KPIs demanda
+  const total  = dataVis.reduce((s,r) => s+(r.cantidad||1),0);
+  const noches = dataVis.reduce((s,r) => s+(r.noches||0),0);
+  const gasto  = dataVis.reduce((s,r) => s+(r.gasto_estimado||0),0);
+  const estadiaProm = total > 0 ? (noches/total).toFixed(1) : 0;
+  const gastoProm   = total > 0 ? (gasto/total).toFixed(0) : 0;
+  const totD = dataOcu.reduce((s,r) => s+(r.plazas_disponibles||0),0);
+  const totO = dataOcu.reduce((s,r) => s+(r.plazas_ocupadas||0),0);
+  const tasa = totD > 0 ? ((totO/totD)*100).toFixed(1) : 'S/D';
+
+  // Sección indicadores
+  doc.setFontSize(11); doc.setFont(undefined,'bold');
+  doc.setTextColor(0,63,122);
+  doc.text('Indicadores clave de demanda', 14, y); y += 6;
+  doc.setTextColor(26,35,51); doc.setFont(undefined,'normal'); doc.setFontSize(9);
+
+  const kpiData = [
+    ['Total visitantes', fNum(total)],
+    ['Estadía promedio', estadiaProm + ' noches'],
+    ['Gasto total estimado', '$' + fNum(gasto)],
+    ['Gasto promedio por persona', '$' + fNum(gastoProm)],
+    ['Tasa de ocupación promedio', tasa + '%'],
+    ['Establecimientos registrados', dataEstab.length],
+    ['Encuestas de satisfacción', dataEnc.length],
+  ];
+  doc.autoTable({
+    startY: y, head: [['Indicador', 'Valor']],
+    body: kpiData,
+    theme: 'striped',
+    headStyles: { fillColor: [0,87,168], textColor:255, fontSize:9 },
+    styles: { fontSize:9 }, columnStyles: { 1: { halign:'right', fontStyle:'bold' } },
+    margin: { left:14, right:14 }
+  });
+  y = doc.lastAutoTable.finalY + 10;
+
+  // Tabla visitantes
+  if (dataVis.length > 0) {
+    doc.setFontSize(11); doc.setFont(undefined,'bold'); doc.setTextColor(0,63,122);
+    doc.text('Registros de visitantes', 14, y); y += 4;
+    doc.autoTable({
+      startY: y,
+      head: [['Fecha','Cant.','Origen','Motivo','Noches','Gasto est.']],
+      body: dataVis.slice(0,50).map(v => [
+        v.fecha, v.cantidad,
+        [v.origen_ciudad, v.origen_provincia].filter(Boolean).join(', ')||'—',
+        v.motivo||'—', v.noches??0,
+        '$'+Number(v.gasto_estimado||0).toLocaleString('es-AR')
+      ]),
+      theme: 'striped',
+      headStyles: { fillColor: [0,87,168], textColor:255, fontSize:8 },
+      styles: { fontSize:8 }, margin: { left:14, right:14 }
+    });
+    y = doc.lastAutoTable.finalY + 10;
+  }
+
+  // Tabla oferta
+  if (dataEstab.length > 0) {
+    if (y > 220) { doc.addPage(); y = 20; }
+    doc.setFontSize(11); doc.setFont(undefined,'bold'); doc.setTextColor(0,87,168);
+    doc.text('Oferta turística registrada', 14, y); y += 4;
+    doc.autoTable({
+      startY: y,
+      head: [['Nombre','Tipo','Categoría','Capacidad']],
+      body: dataEstab.map(e => [e.nombre, e.tipo, e.categoria||'—', e.capacidad??'—']),
+      theme: 'striped',
+      headStyles: { fillColor: [0,168,120], textColor:255, fontSize:8 },
+      styles: { fontSize:8 }, margin: { left:14, right:14 }
+    });
+  }
+
+  // Footer
+  const pages = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= pages; i++) {
+    doc.setPage(i);
+    doc.setFontSize(7); doc.setTextColor(150);
+    doc.text(`TurismoIQ — ${muni} — Año ${anio} — Página ${i} de ${pages}`, W/2, 292, { align:'center' });
+  }
+
+  doc.save(`InformeTuristico_${muni}_${anio}.pdf`);
+}
+
+function kpi(label, value, sub, cls='') {
+  return `<div class="kpi-card ${cls}"><div class="kpi-label">${label}</div><div class="kpi-value">${value}</div><div class="kpi-sub">${sub}</div></div>`;
+}
+function fNum(n) { return Number(n||0).toLocaleString('es-AR'); }
+
+init();
+</script>
+</body>
+</html>

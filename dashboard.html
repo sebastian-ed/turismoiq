@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TurismoIQ — Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <h2>Turismo<span>IQ</span></h2>
+      <div class="sidebar-muni" id="sb-muni">Cargando…</div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">Principal</div>
+      <a class="nav-link active" href="dashboard.html"><span class="icon">📊</span>Dashboard</a>
+      <div class="nav-section">Análisis</div>
+      <a class="nav-link" href="demanda.html"><span class="icon">👥</span>Demanda turística</a>
+      <a class="nav-link" href="oferta.html"><span class="icon">🏨</span>Oferta turística</a>
+      <div class="nav-section">Herramientas</div>
+      <a class="nav-link" href="reportes.html"><span class="icon">📄</span>Reportes</a>
+      <div class="nav-section">Cuenta</div>
+      <a class="nav-link" href="perfil.html"><span class="icon">⚙️</span>Perfil y ajustes</a>
+      <a class="nav-link" href="#" onclick="logout()"><span class="icon">🚪</span>Cerrar sesión</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="sidebar-user">
+        <div class="user-avatar" id="sb-avatar">?</div>
+        <div class="user-info">
+          <div class="user-name" id="sb-uname">—</div>
+          <div class="user-role" id="sb-urole">—</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="topbar">
+      <span class="topbar-title">📊 Dashboard de inteligencia turística</span>
+      <div class="topbar-actions">
+        <select class="year-select" id="year-sel" onchange="loadDashboard()"></select>
+        <a href="reportes.html" class="btn btn-accent btn-sm">📄 Exportar</a>
+      </div>
+    </div>
+
+    <div class="page-content">
+      <div id="dash-loading" class="spinner"></div>
+      <div id="dash-content" style="display:none">
+
+        <!-- KPIs Demanda -->
+        <div class="card-title" style="margin-bottom:.6rem">👥 Demanda turística <span id="kpi-anio" style="font-weight:400;font-size:.85rem;color:var(--text-2)"></span></div>
+        <div class="kpi-grid" id="kpi-demanda"></div>
+
+        <!-- KPIs Oferta -->
+        <div class="card-title" style="margin-bottom:.6rem">🏨 Ocupación y oferta</div>
+        <div class="kpi-grid" id="kpi-oferta"></div>
+
+        <!-- Gráficos -->
+        <div class="charts-grid">
+          <div class="chart-box">
+            <div class="card-title">📅 Visitantes por mes</div>
+            <canvas id="ch-mes"></canvas>
+          </div>
+          <div class="chart-box">
+            <div class="card-title">🗺️ Origen de visitantes</div>
+            <canvas id="ch-origen"></canvas>
+          </div>
+          <div class="chart-box">
+            <div class="card-title">🎯 Motivo de viaje</div>
+            <canvas id="ch-motivo"></canvas>
+          </div>
+          <div class="chart-box">
+            <div class="card-title">📈 Ocupación mensual (%)</div>
+            <canvas id="ch-ocup"></canvas>
+          </div>
+          <div class="chart-box">
+            <div class="card-title">👫 Tipo de grupo</div>
+            <canvas id="ch-grupo"></canvas>
+          </div>
+          <div class="chart-box">
+            <div class="card-title">📢 Canal de información</div>
+            <canvas id="ch-canal"></canvas>
+          </div>
+        </div>
+
+        <!-- Satisfacción -->
+        <div class="card">
+          <div class="card-title">⭐ Satisfacción promedio</div>
+          <div class="kpi-grid" id="kpi-satisfaccion"></div>
+        </div>
+
+      </div>
+      <div id="dash-empty" style="display:none">
+        <div class="empty-state">
+          <div class="icon">🗺️</div>
+          <p>No hay datos cargados para este año.<br>Comenzá cargando visitantes en el módulo de <a href="demanda.html">Demanda</a>.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="js/supabase.js"></script>
+<script>
+const MESES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const COLORS = ['#0057A8','#00A878','#F5A623','#E03E3E','#9B59B6','#1ABC9C','#E67E22','#3498DB','#2ECC71','#E74C3C','#F39C12','#8E44AD'];
+
+let perfil, anio = new Date().getFullYear();
+
+async function init() {
+  await requireAuth();
+  perfil = await getPerfil();
+  if (!perfil?.municipio_id) {
+    alert('Tu cuenta no tiene municipio asignado. Contactá al administrador.');
+    return;
+  }
+  // Sidebar info
+  document.getElementById('sb-muni').textContent  = perfil.municipios?.nombre || '—';
+  document.getElementById('sb-uname').textContent = perfil.nombre || '—';
+  document.getElementById('sb-urole').textContent = perfil.rol || 'editor';
+  document.getElementById('sb-avatar').textContent = (perfil.nombre || '?')[0].toUpperCase();
+
+  // Año selector
+  const sel = document.getElementById('year-sel');
+  for (let y = anio; y >= anio - 5; y--) sel.innerHTML += `<option value="${y}">${y}</option>`;
+  sel.value = anio;
+
+  await loadDashboard();
+}
+
+async function loadDashboard() {
+  anio = parseInt(document.getElementById('year-sel').value);
+  document.getElementById('kpi-anio').textContent = `(${anio})`;
+  document.getElementById('dash-loading').style.display = 'block';
+  document.getElementById('dash-content').style.display = 'none';
+  document.getElementById('dash-empty').style.display = 'none';
+
+  const [dem, ocu] = await Promise.all([
+    getKpisDemanda(perfil.municipio_id, anio),
+    getKpisOcupacion(perfil.municipio_id, anio)
+  ]);
+
+  // Satisfacción
+  const { data: enc } = await sb.from('encuestas')
+    .select('punt_general,punt_alojamiento,punt_gastronomia,punt_atractivos,punt_infraestructura,punt_seguridad')
+    .eq('municipio_id', perfil.municipio_id)
+    .gte('fecha', `${anio}-01-01`)
+    .lte('fecha', `${anio}-12-31`);
+
+  document.getElementById('dash-loading').style.display = 'none';
+
+  if (!dem && !ocu) {
+    document.getElementById('dash-empty').style.display = 'block';
+    return;
+  }
+  document.getElementById('dash-content').style.display = 'block';
+
+  // KPIs Demanda
+  const kd = document.getElementById('kpi-demanda');
+  kd.innerHTML = dem ? `
+    ${kpi('Total visitantes', fNum(dem.total), 'personas en el año')}
+    ${kpi('Estadía promedio', dem.estadiaProm + ' noches', 'por visitante', 'accent')}
+    ${kpi('Gasto estimado', '$' + fNum(dem.gasto), 'ingresos generados', 'warn')}
+    ${kpi('Gasto por persona', '$' + fNum(dem.gastoProm), 'promedio')}
+  ` : '<p style="color:var(--text-3);padding:.5rem">Sin datos de demanda</p>';
+
+  // KPIs Oferta
+  const ko = document.getElementById('kpi-oferta');
+  ko.innerHTML = ocu ? `
+    ${kpi('Plazas disponibles', fNum(ocu.totDisp), 'total año')}
+    ${kpi('Plazas ocupadas', fNum(ocu.totOcup), 'total año', 'accent')}
+    ${kpi('Tasa de ocupación', ocu.tasaOcup + '%', 'promedio anual', ocu.tasaOcup >= 60 ? 'accent' : 'warn')}
+    ${kpi('Ingresos hotelería', '$' + fNum(ocu.ingresos), 'estimados')}
+  ` : '<p style="color:var(--text-3);padding:.5rem">Sin datos de ocupación</p>';
+
+  // Satisfacción
+  if (enc && enc.length > 0) {
+    const avg = f => (enc.reduce((s,r) => s + (r[f]||0), 0) / enc.filter(r=>r[f]).length).toFixed(1);
+    document.getElementById('kpi-satisfaccion').innerHTML = `
+      ${kpi('General', avg('punt_general') + ' ⭐', enc.length + ' encuestas')}
+      ${kpi('Alojamiento', avg('punt_alojamiento') + ' ⭐', '')}
+      ${kpi('Gastronomía', avg('punt_gastronomia') + ' ⭐', '')}
+      ${kpi('Atractivos', avg('punt_atractivos') + ' ⭐', '')}
+      ${kpi('Infraestructura', avg('punt_infraestructura') + ' ⭐', '')}
+      ${kpi('Seguridad', avg('punt_seguridad') + ' ⭐', '')}
+    `;
+  } else {
+    document.getElementById('kpi-satisfaccion').innerHTML = '<p style="color:var(--text-3)">Sin encuestas cargadas</p>';
+  }
+
+  // Gráficos
+  if (dem) {
+    barChart('ch-mes', MESES, dem.porMes, 'Visitantes', '#0057A8');
+    doughnutChart('ch-origen', dem.porOrigen, 'Origen');
+    doughnutChart('ch-motivo', dem.porMotivo, 'Motivo');
+    doughnutChart('ch-grupo', dem.porTipoGrupo, 'Tipo de grupo');
+    doughnutChart('ch-canal', dem.porCanal, 'Canal');
+  }
+  if (ocu) {
+    lineChart('ch-ocup', MESES, ocu.porMes, 'Ocupación %', '#00A878');
+  }
+}
+
+function kpi(label, value, sub, cls = '') {
+  return `<div class="kpi-card ${cls}">
+    <div class="kpi-label">${label}</div>
+    <div class="kpi-value">${value}</div>
+    <div class="kpi-sub">${sub}</div>
+  </div>`;
+}
+
+function fNum(n) {
+  return Number(n || 0).toLocaleString('es-AR');
+}
+
+function barChart(id, labels, data, label, color) {
+  const c = document.getElementById(id);
+  if (c._chart) c._chart.destroy();
+  c._chart = new Chart(c, {
+    type: 'bar',
+    data: { labels, datasets: [{ label, data, backgroundColor: color + 'cc', borderRadius: 5 }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+  });
+}
+
+function lineChart(id, labels, data, label, color) {
+  const c = document.getElementById(id);
+  if (c._chart) c._chart.destroy();
+  c._chart = new Chart(c, {
+    type: 'line',
+    data: { labels, datasets: [{ label, data, borderColor: color, backgroundColor: color + '22', tension: .3, fill: true, pointRadius: 4 }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, max: 100 } } }
+  });
+}
+
+function doughnutChart(id, obj, label) {
+  const c = document.getElementById(id);
+  if (c._chart) c._chart.destroy();
+  const entries = Object.entries(obj || {}).sort((a,b) => b[1]-a[1]).slice(0, 8);
+  c._chart = new Chart(c, {
+    type: 'doughnut',
+    data: {
+      labels: entries.map(e => e[0]),
+      datasets: [{ data: entries.map(e => e[1]), backgroundColor: COLORS }]
+    },
+    options: { plugins: { legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } } } }
+  });
+}
+
+init();
+</script>
+</body>
+</html>
